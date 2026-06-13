@@ -1,0 +1,11 @@
+# This repo hosts ONLY a public, read-only UCP agent profile and its static
+# server config. It must never contain secrets. The patterns below are
+# defense-in-depth; there is nothing secret in this design to begin with.
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*_secret*
+*credentials*
+.DS_Store

@@ -1,0 +1,41 @@
+# UCP agent-profile static host.
+#
+# Goal: serve ONE file (agent-profile.json) at a stable public URL with the
+# exact headers the UCP spec requires for a fetchable profile:
+#   - HTTPS (terminated at the Railway edge; the container speaks plain HTTP)
+#   - NO redirects (3xx) on the canonical profile URL
+#   - Cache-Control: public, max-age=300  (spec requires public + max-age>=60)
+#   - Content-Type: application/json
+#
+# Railway injects $PORT and terminates TLS at its edge, so Caddy listens on
+# plain HTTP on $PORT. We do NOT enable Caddy auto-HTTPS and we do NOT add an
+# http->https redirect: doing so inside the container would create the exact
+# 3xx hop the spec forbids. The public https:// URL is provided by Railway.
+{
+	admin off
+	auto_https off
+	# Caddy's default Server header / nothing else needed.
+}
+
+:{$PORT:8080} {
+	# Canonical path -> the file, with no directory/trailing-slash redirect.
+	# Serve the profile for both the root and the explicit filename so the
+	# URL Todd registers has zero redirect hops regardless of which form
+	# Shopify fetches.
+	@profile path /agent-profile.json /
+	handle @profile {
+		header Cache-Control "public, max-age=300"
+		header Content-Type "application/json"
+		# Strip headers that could be read as a weaker cache directive.
+		header -Pragma
+		header -Expires
+		rewrite * /agent-profile.json
+		root * /srv
+		file_server
+	}
+
+	# Everything else: a plain 404, no redirect.
+	handle {
+		respond "Not Found" 404
+	}
+}
